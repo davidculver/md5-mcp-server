@@ -1,0 +1,7 @@
+# Core MCP server library
+mcp>=1.0.0
+
+# Standard library modules used (no installation needed):
+# - hashlib: MD5 hashing
+# - asyncio: Async operations
+# - logging: Logging functionality
