@@ -1,161 +1,84 @@
-# Testing with MCP Inspector
+# MCP Inspector Guide
 
-Guide for testing MD5 MCP Server using MCP Inspector (local and Docker deployments).
+How to test the MD5 MCP Server with MCP Inspector.
 
 ## Prerequisites
 
-- Docker 20.10+ (for Docker testing)
-- Node.js with npx (for MCP Inspector)
-- Project cloned locally
+Docker 20.10+, Node.js with npx
 
 ## Local Testing
-
-### Setup
 
 ```bash
 cd /path/to/md5-mcp-server
 source .venv/bin/activate
-```
+# if needed: ./setup.sh
 
-If not installed yet:
-```bash
-./setup.sh
-```
-
-### Launch Inspector
-
-```bash
 npx @modelcontextprotocol/inspector
 ```
 
-Opens at `http://localhost:5173`
+Opens at `http://localhost:5173`.
 
-### Configuration
-
-In Inspector UI:
-
+Configure in the UI:
 ```
 Command:   /absolute/path/to/md5-mcp-server/.venv/bin/md5-mcp-server
-Arguments: (leave empty)
+Arguments: (empty)
 ```
 
-Get absolute path:
-```bash
-cd /path/to/md5-mcp-server
-echo "$PWD/.venv/bin/md5-mcp-server"
-```
-
-Click Connect. Should see 3 tools available.
+Get the path with `echo "$PWD/.venv/bin/md5-mcp-server"`. Click Connect, should see 3 tools.
 
 ## Docker Testing
 
-### Build Image
-
 ```bash
-cd /path/to/md5-mcp-server
 docker build -t md5-mcp-server .
-```
+docker images md5-mcp-server  # verify
 
-Verify:
-```bash
-docker images md5-mcp-server
-```
-
-### Launch Inspector
-
-```bash
 npx @modelcontextprotocol/inspector
 ```
 
-### Configuration
-
-In Inspector UI:
-
+Configure:
 ```
 Command:   docker
 Arguments: run -i --rm md5-mcp-server
 ```
 
-Click Connect.
-
 ## Test Cases
 
-### verify_content
+**verify_content**
 
-Basic hash computation:
+`{"content": "hello"}` returns `5d41402abc4b2a76b9719d911017c592`
+
+`{"content": ""}` returns `d41d8cd98f00b204e9800998ecf8427e`
+
+**verify_md5**
+
 ```json
-{"content": "hello"}
+{"content": "hello", "expected_hash": "5d41402abc4b2a76b9719d911017c592"}
 ```
+Returns `matches: true`.
 
-Expected hash: `5d41402abc4b2a76b9719d911017c592`
-
-Empty string:
 ```json
-{"content": ""}
+{"content": "hello", "expected_hash": "00000000000000000000000000000000"}
 ```
+Returns `matches: false`.
 
-Expected hash: `d41d8cd98f00b204e9800998ecf8427e`
+**crack_simple_md5**
 
-### verify_md5
-
-Matching hash:
 ```json
-{
-  "content": "hello",
-  "expected_hash": "5d41402abc4b2a76b9719d911017c592"
-}
+{"hash": "202cb962ac59075b964b07152d234b70", "method": "numeric", "max_length": 3}
 ```
+Cracks to "123".
 
-Expected: `matches: true`
-
-Non-matching hash:
 ```json
-{
-  "content": "hello",
-  "expected_hash": "00000000000000000000000000000000"
-}
+{"hash": "c4ca4238a0b923820dcc509a6f75849b", "method": "alphanumeric", "max_length": 1}
 ```
+Cracks to "1".
 
-Expected: `matches: false`
-
-### crack_simple_md5
-
-Numeric brute force:
+Dictionary method (local only, needs file path):
 ```json
-{
-  "hash": "202cb962ac59075b964b07152d234b70",
-  "method": "numeric",
-  "max_length": 3
-}
+{"hash": "5d41402abc4b2a76b9719d911017c592", "method": "dictionary", "dictionary_path": "/absolute/path/to/tests/test_dictionary.txt"}
 ```
 
-Expected: Cracks to "123"
-
-Alphanumeric:
-```json
-{
-  "hash": "c4ca4238a0b923820dcc509a6f75849b",
-  "method": "alphanumeric",
-  "max_length": 1
-}
-```
-
-Expected: Cracks to "1"
-
-Dictionary method (local only):
-```json
-{
-  "hash": "5d41402abc4b2a76b9719d911017c592",
-  "method": "dictionary",
-  "dictionary_path": "/absolute/path/to/tests/test_dictionary.txt"
-}
-```
-
-Note: Dictionary method requires file access. Not available in Docker without volume mounting:
-```
-Command:   docker
-Arguments: run -i --rm -v /path/to/dicts:/dicts:ro md5-mcp-server
-```
+For Docker with dictionary, mount a volume: `run -i --rm -v /path/to/dicts:/dicts:ro md5-mcp-server`
 
 ## Known Hashes
 
@@ -172,67 +95,25 @@ Arguments: run -i --rm -v /path/to/dicts:/dicts:ro md5-mcp-server
 
 ## Troubleshooting
 
-### Inspector won't connect
-
-Check Docker image exists:
-```bash
-docker images md5-mcp-server
-```
-
-Test container manually:
+**Inspector won't connect?** Check `docker images md5-mcp-server`, test manually with:
 ```bash
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}' | docker run -i --rm md5-mcp-server
 ```
 
-Verify configuration has no typos.
+**Port in use?** Kill existing: `pkill -f "@modelcontextprotocol/inspector"`
 
-### Port already in use
+**Dictionary path errors?** Dictionary method needs file access - use `numeric` or `alphanumeric` for Docker unless you mount volumes.
 
-Kill existing Inspector:
-```bash
-lsof -ti:6277 | xargs kill -9
-lsof -ti:6274 | xargs kill -9
-```
-
-Or:
-```bash
-pkill -f "@modelcontextprotocol/inspector"
-```
-
-### Dictionary path errors
-
-Dictionary method requires `dictionary_path` parameter. Use `numeric` or `alphanumeric` for Docker testing unless volumes are mounted.
-
-### Invalid JSON errors
-
-Ensure proper JSON syntax:
-- Double quotes for strings
-- No trailing commas
-- Valid escape sequences
+**JSON errors?** Use double quotes, no trailing commas.
 
 ## Quick Reference
 
-### Local Configuration
-```
-Command:   /path/to/.venv/bin/md5-mcp-server
-Arguments: (empty)
-```
+Local: `/path/to/.venv/bin/md5-mcp-server` (no args)
+Docker: `docker` with args `run -i --rm md5-mcp-server`
 
-### Docker Configuration
-```
-Command:   docker
-Arguments: run -i --rm md5-mcp-server
-```
-
-### Test Data
+Test data:
 ```json
 {"content": "hello"}
-```
-
-```json
 {"content": "hello", "expected_hash": "5d41402abc4b2a76b9719d911017c592"}
-```
-
-```json
 {"hash": "202cb962ac59075b964b07152d234b70", "method": "numeric", "max_length": 3}
 ```

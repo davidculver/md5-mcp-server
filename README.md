@@ -1,89 +1,74 @@
 # MD5 MCP Server
 
-Model Context Protocol server providing MD5 hashing tools for verification, computation, and basic hash cracking.
+MCP server that exposes MD5 hashing tools - compute hashes, verify them, and even try to crack simple ones.
 
-**Warning**: MD5 is cryptographically broken. This is for educational/testing purposes only.
+**Warning**: MD5 is cryptographically broken and shouldn't be used for anything security-critical. This is for educational/testing purposes.
 
-## Features
+## What's included
 
-Three tools available via MCP protocol:
-
+Three tools:
 - `verify_content` - Compute MD5 hash of content
-- `verify_md5` - Verify hash against content
-- `crack_simple_md5` - Attempt to crack hashes (dictionary/brute force)
+- `verify_md5` - Check if a hash matches content
+- `crack_simple_md5` - Try to crack hashes using dictionary or brute force
 
-## Installation
+## Getting started
 
-Requirements: Python 3.10+
+Needs Python 3.10 or newer.
 
 ```bash
 cd md5-mcp-server
 ./setup.sh
+```
 
-# Manual install:
+Or do it manually:
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
 
-## Running the Server
-
+Run it:
 ```bash
 md5-mcp-server
 
-# Debug mode
+# or with debug logging
 md5-mcp-server --log-level DEBUG
 ```
 
-Server uses stdio for MCP transport.
+The server communicates over stdio.
 
-## Testing with MCP Inspector
+## Testing
 
-### Local Testing
+Use MCP Inspector to test the server interactively:
 
 ```bash
 source .venv/bin/activate
 npx @modelcontextprotocol/inspector
 ```
 
-Configuration:
-- Command: `/absolute/path/to/.venv/bin/md5-mcp-server`
-- Arguments: (none)
+Point it at `/absolute/path/to/.venv/bin/md5-mcp-server` with no arguments.
 
-### Docker Testing
-
-Build image:
+If you want to test the Docker version:
 ```bash
 docker build -t md5-mcp-server .
-```
-
-Launch inspector:
-```bash
 npx @modelcontextprotocol/inspector
 ```
 
-Configuration:
-- Command: `docker`
-- Arguments: `run -i --rm md5-mcp-server`
+Then configure it to run `docker` with args `run -i --rm md5-mcp-server`.
 
-See `MCP_INSPECTOR_GUIDE.md` for details.
+More details in `MCP_INSPECTOR_GUIDE.md`.
 
-## Tool Reference
+## Tools
 
-### verify_content
+**verify_content** - Hashes some content
 
-Computes MD5 hash.
+Takes `content` (required) and optionally `encoding` (defaults to utf-8).
 
-Arguments:
-- `content` (string, required)
-- `encoding` (string, optional, default: utf-8)
-
-Example:
 ```json
 {"content": "hello world"}
 ```
 
-Response:
+Returns the hash along with length info:
 ```json
 {
   "hash": "5eb63bbbe01eeed093cb22bb8f5acdc3",
@@ -93,15 +78,10 @@ Response:
 }
 ```
 
-### verify_md5
+**verify_md5** - Checks if a hash matches
 
-Verifies hash matches content.
+Needs `content` and `expected_hash` (32 hex chars).
 
-Arguments:
-- `content` (string, required)
-- `expected_hash` (string, required) - 32 hex characters
-
-Example:
 ```json
 {
   "content": "hello",
@@ -109,17 +89,10 @@ Example:
 }
 ```
 
-### crack_simple_md5
+**crack_simple_md5** - Tries to crack a hash
 
-Attempts to crack MD5 hash. Limited to 1M attempts.
+Pass in the `hash`, optionally specify `method` (dictionary/numeric/alphanumeric, defaults to numeric) and `max_length` (defaults to 6, max 8). Dictionary method needs a `dictionary_path`.
 
-Arguments:
-- `hash` (string, required) - 32 hex characters
-- `method` (string, optional) - "dictionary", "numeric", or "alphanumeric" (default: numeric)
-- `max_length` (integer, optional) - max length for brute force (default: 6, max: 8)
-- `dictionary_path` (string) - required for dictionary method
-
-Example:
 ```json
 {
   "hash": "202cb962ac59075b964b07152d234b70",
@@ -128,37 +101,32 @@ Example:
 }
 ```
 
-Note: Dictionary method requires file access. Not available in Docker without volume mounts.
+Limited to 1M attempts to avoid running forever. Dictionary method won't work in Docker unless you mount a volume.
 
 ## Development
 
-### Tests
-
+Run tests:
 ```bash
 source .venv/bin/activate
 pytest tests/ -v
-
-# Coverage
 pytest tests/ --cov=md5_mcp_server --cov-report=html
 ```
 
-### Code Quality
-
+Format/lint:
 ```bash
 black src/ tests/
 ruff check src/ tests/
 mypy src/
 ```
 
-### Project Structure
-
+Structure:
 ```
 src/md5_mcp_server/
 ├── __init__.py
-├── __main__.py         # Entry point
-├── server.py           # MCP server
-├── utils.py            # Validation helpers
-└── tools/              # Tool implementations
+├── __main__.py         # entry point
+├── server.py           # mcp server setup
+├── utils.py            # validation
+└── tools/              # tool implementations
     ├── verify_content.py
     ├── verify_md5.py
     └── crack_simple_md5.py
@@ -166,49 +134,27 @@ src/md5_mcp_server/
 
 ## Docker
 
-Build:
 ```bash
 docker build -t md5-mcp-server .
-```
-
-Run:
-```bash
 docker run -i --rm md5-mcp-server
 ```
 
-Image size: ~174MB (Python 3.11 slim)
+Image is about 174MB (Python 3.11 slim). Runs as non-root user, uses stdio for transport. Logs go to stderr, MCP protocol messages to stdout.
 
-### Docker Notes
-
-- Runs as non-root (UID 1000)
-- stdio transport only, no ports exposed
-- Logs to stderr, MCP messages to stdout
-
-### Testing Docker Container
-
-Quick test:
+Quick sanity check:
 ```bash
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}' | docker run -i --rm md5-mcp-server
 ```
 
-Automated tests:
-```bash
-./test_docker_mcp.sh
-```
+Or run `./test_docker_mcp.sh` for automated tests.
 
 ## Troubleshooting
 
-**Server won't start**
-- Check Python version: `python3 --version`
-- Reinstall: `pip install -e . --force-reinstall`
+Server won't start? Check your Python version (`python3 --version`) or try `pip install -e . --force-reinstall`.
 
-**Tests failing**
-- Install dev deps: `pip install -e .[dev]`
-- Clear cache: `rm -rf .pytest_cache`
+Tests failing? Make sure dev dependencies are installed: `pip install -e .[dev]`. You can also try clearing the pytest cache with `rm -rf .pytest_cache`.
 
-**MCP Inspector connection issues**
-- Verify paths in configuration
-- Check logs: `md5-mcp-server --log-level DEBUG`
+Inspector won't connect? Double-check your paths and try running with `--log-level DEBUG` to see what's happening.
 
 ## License
 

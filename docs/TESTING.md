@@ -1,94 +1,59 @@
-# Testing Guide for MD5 MCP Server
+# Testing Guide
 
-This guide covers testing the MD5 MCP Server using both automated unit tests and the MCP Inspector.
+How to test the MD5 MCP server.
 
-## Prerequisites
-
-Make sure you have installed the package and dependencies:
+## Setup
 
 ```bash
-# Activate virtual environment
 source .venv/bin/activate
-
-# Install in editable mode
 pip install -e .
 ```
 
-## Automated Unit Tests
-
-### Running All Tests
-
-Run the complete test suite:
+## Unit Tests
 
 ```bash
 pytest tests/test_tools.py -v
-```
 
-### Running Specific Test Classes
-
-```bash
-# Test verify_content tool only
+# specific tests
 pytest tests/test_tools.py::TestVerifyContent -v
-
-# Test verify_md5 tool only
 pytest tests/test_tools.py::TestVerifyMD5 -v
-
-# Test crack_simple_md5 tool only
 pytest tests/test_tools.py::TestCrackSimpleMD5 -v
-```
 
-### Running with Coverage
-
-```bash
+# with coverage
 pytest tests/test_tools.py --cov=md5_mcp_server --cov-report=html
-```
-
-View coverage report:
-```bash
 open htmlcov/index.html
 ```
 
-## Testing with MCP Inspector
-
-The MCP Inspector provides an interactive UI for testing MCP servers.
-
-### Starting MCP Inspector
+## MCP Inspector
 
 ```bash
-# Method 1: Using the runner script
 mcp dev run_server.py
-
-# Method 2: Using the installed command
+# or
 mcp run md5-mcp-server
 ```
 
-The inspector will open in your browser at `http://localhost:5173` (or similar).
+Opens in browser at `http://localhost:5173`.
 
-### Manual Testing via Command Line
-
-You can also test the server directly via stdio:
-
+You can also test via stdio directly:
 ```bash
-# Start the server
 md5-mcp-server --log-level DEBUG
-
-# The server is now waiting for JSON-RPC messages on stdin
+# pipe JSON-RPC messages to stdin
 ```
 
 ## Test Cases
 
-### 1. verify_content Tool
+### verify_content
 
-**Purpose**: Compute MD5 hash of content
+Compute MD5 hash of content.
 
-**Test Case 1: Basic Hash**
+**Basic hash:**
 ```json
 {
   "content": "hello"
 }
 ```
 
-**Expected Result**:
+Returns:
 ```json
 {
   "hash": "5d41402abc4b2a76b9719d911017c592",
@@ -98,24 +63,16 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-**Test Case 2: Empty String**
+**Empty string:**
 ```json
 {
   "content": ""
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "hash": "d41d8cd98f00b204e9800998ecf8427e",
-  "content_length": 0,
-  "byte_length": 0,
-  "encoding": "utf-8"
-}
-```
+Returns `d41d8cd98f00b204e9800998ecf8427e`.
 
-**Test Case 3: Custom Encoding**
+**Custom encoding:**
 ```json
 {
   "content": "hello",
@@ -123,11 +80,11 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-### 2. verify_md5 Tool
+### verify_md5
 
-**Purpose**: Verify if a hash matches content
+Verify if a hash matches content.
 
-**Test Case 1: Matching Hash**
+**Matching hash:**
 ```json
 {
   "content": "hello",
@@ -135,18 +92,9 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "matches": true,
-  "expected_hash": "5d41402abc4b2a76b9719d911017c592",
-  "actual_hash": "5d41402abc4b2a76b9719d911017c592",
-  "content_length": 5,
-  "message": "Hash matches!"
-}
-```
+Returns `matches: true`.
 
-**Test Case 2: Non-Matching Hash**
+**Non-matching:**
 ```json
 {
   "content": "hello",
@@ -154,18 +102,9 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "matches": false,
-  "expected_hash": "00000000000000000000000000000000",
-  "actual_hash": "5d41402abc4b2a76b9719d911017c592",
-  "content_length": 5,
-  "message": "Hash does not match."
-}
-```
+Returns `matches: false` with both hashes.
 
-**Test Case 3: Case Insensitive**
+**Case insensitive:**
 ```json
 {
   "content": "hello",
@@ -173,11 +112,13 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-### 3. crack_simple_md5 Tool
+Uppercase hash still matches.
 
-**Purpose**: Attempt to crack MD5 hashes
+### crack_simple_md5
 
-**Test Case 1: Numeric Brute Force**
+Try to crack MD5 hashes.
+
+**Numeric brute force:**
 ```json
 {
   "hash": "202cb962ac59075b964b07152d234b70",
@@ -186,22 +127,9 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "success": true,
-  "cracked_value": {
-    "value": "123",
-    "attempts": 123
-  },
-  "method": "numeric",
-  "attempts": 123,
-  "time_seconds": 0.001,
-  "message": "Successfully cracked!"
-}
-```
+Cracks to "123" after 123 attempts.
 
-**Test Case 2: Alphanumeric Brute Force**
+**Alphanumeric:**
 ```json
 {
   "hash": "c81e728d9d4c2f636f067f89cc14862c",
@@ -210,9 +138,7 @@ md5-mcp-server --log-level DEBUG
 }
 ```
 
-**Test Case 3: Dictionary Attack**
-
-First, ensure you have a dictionary file at `tests/test_dictionary.txt`, then:
+**Dictionary attack** (needs `tests/test_dictionary.txt`):
 
 ```json
 {
@@ -222,22 +148,9 @@ First, ensure you have a dictionary file at `tests/test_dictionary.txt`, then:
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "success": true,
-  "cracked_value": {
-    "value": "hello",
-    "attempts": 18
-  },
-  "method": "dictionary",
-  "attempts": 18,
-  "time_seconds": 0.001,
-  "message": "Successfully cracked!"
-}
-```
+Finds "hello" if it's in the dictionary.
 
-**Test Case 4: Failed Crack Attempt**
+**Failed attempt:**
 ```json
 {
   "hash": "00000000000000000000000000000000",
@@ -246,21 +159,9 @@ First, ensure you have a dictionary file at `tests/test_dictionary.txt`, then:
 }
 ```
 
-**Expected Result**:
-```json
-{
-  "success": false,
-  "cracked_value": null,
-  "method": "numeric",
-  "attempts": 0,
-  "time_seconds": 0.1,
-  "message": "Unable to crack hash."
-}
-```
+Returns `success: false`.
 
-## Common MD5 Hashes for Testing
-
-Here are some known MD5 hashes for testing:
+## Known test hashes
 
 | Plaintext | MD5 Hash |
 |-----------|----------|
@@ -272,85 +173,22 @@ Here are some known MD5 hashes for testing:
 | "test" | `098f6bcd4621d373cade4e832627b4f6` |
 | "admin" | `21232f297a57a5a743894a0e4a801fc3` |
 
-## Error Testing
+## Error cases
 
-### Invalid Hash Format
-```json
-{
-  "hash": "invalid",
-  "method": "numeric"
-}
-```
+Invalid hash format, missing args, invalid method - all should return descriptive error messages.
 
-**Expected**: Error message about invalid hash format
-
-### Missing Required Arguments
-```json
-{
-  "content": "hello"
-}
-```
-
-**Expected**: Error message about missing expected_hash
-
-### Invalid Method
-```json
-{
-  "hash": "5d41402abc4b2a76b9719d911017c592",
-  "method": "invalid_method"
-}
-```
-
-**Expected**: Error message listing valid methods
-
-## Continuous Testing
-
-Run tests automatically on file changes:
+## Watch mode
 
 ```bash
 pytest-watch tests/
-```
-
-Or use:
-
-```bash
+# or
 pytest tests/ --looponfail
-```
-
-## Performance Testing
-
-Test the crack_simple_md5 performance:
-
-```bash
-time .venv/bin/python -c "
-import asyncio
-from md5_mcp_server.tools.crack_simple_md5 import crack_simple_md5_handler
-
-async def test():
-    result = await crack_simple_md5_handler({
-        'hash': '5d41402abc4b2a76b9719d911017c592',
-        'method': 'numeric',
-        'max_length': 6
-    })
-    print(result)
-
-asyncio.run(test())
-"
 ```
 
 ## Troubleshooting
 
-### Server Won't Start
-- Check that the virtual environment is activated
-- Verify installation: `pip show md5-mcp-server`
-- Check for syntax errors: `python -m py_compile src/md5_mcp_server/*.py`
+Server won't start? Check venv is activated, run `pip show md5-mcp-server`.
 
-### Tests Failing
-- Ensure all dependencies are installed: `pip install -e .[dev]`
-- Check Python version: `python --version` (requires 3.10+)
-- Clear pytest cache: `rm -rf .pytest_cache`
+Tests failing? Install dev deps with `pip install -e .[dev]`, check Python version (needs 3.10+), maybe clear pytest cache.
 
-### MCP Inspector Connection Issues
-- Ensure no other process is using the port
-- Check firewall settings
-- Try using `--log-level DEBUG` for more information
+Inspector won't connect? Check firewall, try `--log-level DEBUG`.

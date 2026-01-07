@@ -1,41 +1,33 @@
-"""MD5 MCP Server entry point."""
-
 import argparse
 import logging
 import sys
-
 from .server import mcp
 
 
-def setup_logging(log_level: str) -> None:
-    """Configure logging."""
-    numeric_level = getattr(logging, log_level.upper(), None)
-    if not isinstance(numeric_level, int):
-        raise ValueError(f"Invalid log level: {log_level}")
+def setup_logging(level: str):
+    lvl = getattr(logging, level.upper(), None)
+    if not isinstance(lvl, int):
+        raise ValueError(f"Invalid log level: {level}")
 
     logging.basicConfig(
-        level=numeric_level,
+        level=lvl,
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        stream=sys.stderr  # stdout reserved for MCP protocol
+        stream=sys.stderr
     )
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(
-        description="MD5 MCP Server - Provides MD5 hashing and verification tools"
-    )
+def parse_args():
+    parser = argparse.ArgumentParser(description="MD5 MCP Server")
     parser.add_argument(
         "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        help="Set the logging level (default: INFO)",
+        help="Logging level (default: INFO)",
     )
     return parser.parse_args()
 
 
-def main() -> None:
-    """Run server."""
+def main():
     args = parse_args()
     setup_logging(args.log_level)
 
